@@ -1,0 +1,332 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrapAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'iraynniarnadzwa@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (
+        isVerifiedUser()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active'
+      );
+    }
+
+    function isActiveUser() {
+      return isBootstrapAdmin() || (
+        isVerifiedUser()
+        && (
+          !exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active'
+        )
+      );
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'subjectSpecialty',
+          'nip', 'schoolName', 'role', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'subjectSpecialty',
+          'nip', 'schoolName', 'role', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && isValidString(data.email, 3, 150)
+        && isValidString(data.displayName, 1, 120)
+        && isValidString(data.subjectSpecialty, 0, 80)
+        && isValidString(data.nip, 0, 50)
+        && isValidString(data.schoolName, 0, 120)
+        && data.role in ['admin', 'teacher']
+        && data.status in ['active', 'suspended']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQuestionsList(questions) {
+      return questions is list
+        && questions.size() >= 1
+        && questions.size() <= 100
+        && questions[0] is map
+        && questions[0].keys().hasAll(['id', 'number', 'type', 'prompt', 'maxScore', 'correctAnswer'])
+        && isValidString(questions[0].id, 1, 64)
+        && questions[0].number is int
+        && questions[0].type in ['multiple_choice', 'matching', 'essay']
+        && isValidString(questions[0].prompt, 1, 1000)
+        && (questions[0].maxScore is int || questions[0].maxScore is float)
+        && questions[0].maxScore > 0
+        && questions[0].maxScore <= 1000
+        && isValidString(questions[0].correctAnswer, 1, 2000);
+    }
+
+    function isValidExam(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'subject', 'teacherName', 'gradeLevel',
+          'className', 'schoolName', 'passingScore', 'mcOptionsCount',
+          'matchingOptionsCount', 'questions', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'subject', 'teacherName', 'gradeLevel',
+          'className', 'schoolName', 'passingScore', 'mcOptionsCount',
+          'matchingOptionsCount', 'questions', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidString(data.title, 1, 150)
+        && isValidString(data.subject, 1, 80)
+        && isValidString(data.teacherName, 0, 100)
+        && data.gradeLevel in ['10', '11', '12']
+        && isValidString(data.className, 1, 60)
+        && isValidString(data.schoolName, 0, 120)
+        && (data.passingScore is int || data.passingScore is float)
+        && data.passingScore >= 0
+        && data.passingScore <= 100
+        && data.mcOptionsCount in [4, 5]
+        && data.matchingOptionsCount is int
+        && data.matchingOptionsCount >= 4
+        && data.matchingOptionsCount <= 20
+        && isValidQuestionsList(data.questions)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAnswersList(answers) {
+      return answers is list
+        && answers.size() >= 1
+        && answers.size() <= 100
+        && answers[0] is map
+        && answers[0].keys().hasAll([
+          'questionId', 'number', 'type', 'studentAnswer', 'correctAnswer',
+          'isCorrect', 'aiScore', 'score', 'maxScore', 'aiConfidence',
+          'aiReason', 'isManuallyEdited', 'teacherNote'
+        ])
+        && isValidString(answers[0].questionId, 1, 64)
+        && answers[0].number is int
+        && answers[0].type in ['multiple_choice', 'matching', 'essay']
+        && isValidString(answers[0].studentAnswer, 0, 4000)
+        && isValidString(answers[0].correctAnswer, 1, 2000)
+        && answers[0].isCorrect is bool
+        && (answers[0].aiScore is int || answers[0].aiScore is float)
+        && (answers[0].score is int || answers[0].score is float)
+        && (answers[0].maxScore is int || answers[0].maxScore is float)
+        && answers[0].aiScore >= 0
+        && answers[0].aiScore <= answers[0].maxScore
+        && answers[0].score >= 0
+        && answers[0].score <= answers[0].maxScore
+        && answers[0].aiConfidence in ['high', 'medium', 'low']
+        && isValidString(answers[0].aiReason, 0, 1000)
+        && answers[0].isManuallyEdited is bool
+        && isValidString(answers[0].teacherNote, 0, 1000);
+    }
+
+    function isValidSubmission(data, examId) {
+      return data.keys().hasAll([
+          'ownerId', 'examId', 'studentName', 'studentIdNumber', 'className',
+          'status', 'aiSummary', 'mcScore', 'mcMaxScore', 'matchingScore',
+          'matchingMaxScore', 'essayScore', 'essayMaxScore', 'totalScore',
+          'maxTotalScore', 'percentage', 'passed', 'manualOverrideCount',
+          'answers', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'examId', 'studentName', 'studentIdNumber', 'className',
+          'status', 'scanVariant', 'aiSummary', 'mcScore', 'mcMaxScore', 'matchingScore',
+          'matchingMaxScore', 'essayScore', 'essayMaxScore', 'totalScore',
+          'maxTotalScore', 'percentage', 'passed', 'manualOverrideCount',
+          'answers', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidId(data.examId)
+        && data.examId == examId
+        && isValidString(data.studentName, 1, 120)
+        && isValidString(data.studentIdNumber, 0, 50)
+        && isValidString(data.className, 0, 60)
+        && data.status in ['graded', 'reviewed']
+        && (!('scanVariant' in data.keys()) || data.scanVariant in ['enhanced', 'original'])
+        && isValidString(data.aiSummary, 0, 2000)
+        && (data.mcScore is int || data.mcScore is float) && data.mcScore >= 0
+        && (data.mcMaxScore is int || data.mcMaxScore is float) && data.mcMaxScore >= 0
+        && (data.matchingScore is int || data.matchingScore is float) && data.matchingScore >= 0
+        && (data.matchingMaxScore is int || data.matchingMaxScore is float) && data.matchingMaxScore >= 0
+        && (data.essayScore is int || data.essayScore is float) && data.essayScore >= 0
+        && (data.essayMaxScore is int || data.essayMaxScore is float) && data.essayMaxScore >= 0
+        && (data.totalScore is int || data.totalScore is float) && data.totalScore >= 0
+        && (data.maxTotalScore is int || data.maxTotalScore is float) && data.maxTotalScore > 0
+        && (data.percentage is int || data.percentage is float) && data.percentage >= 0 && data.percentage <= 100
+        && data.passed is bool
+        && data.manualOverrideCount is int && data.manualOverrideCount >= 0
+        && isValidAnswersList(data.answers)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().email == request.auth.token.email
+        && incoming().status == 'active'
+        && (incoming().role == 'teacher' || (isBootstrapAdmin() && incoming().role == 'admin'))
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            request.auth.uid == userId
+            && existing().status == 'active'
+            && incoming().role == existing().role
+            && incoming().status == existing().status
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'subjectSpecialty', 'nip', 'schoolName', 'updatedAt'
+            ])
+          )
+          ||
+          (
+            isAdmin()
+            && !(existing().email == 'iraynniarnadzwa@gmail.com' && (incoming().role != 'admin' || incoming().status != 'active'))
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'subjectSpecialty', 'nip', 'schoolName', 'role', 'status', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(userId) && existing().email != 'iraynniarnadzwa@gmail.com';
+    }
+
+    match /exams/{examId} {
+      allow get: if isSignedIn() && isValidId(examId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isActiveUser()
+        && isValidId(examId)
+        && isValidExam(incoming())
+        && (incoming().ownerId == request.auth.uid || isAdmin())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isActiveUser()
+        && isValidId(examId)
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && isValidExam(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'subject', 'teacherName', 'gradeLevel', 'className',
+          'schoolName', 'passingScore', 'mcOptionsCount', 'matchingOptionsCount',
+          'questions', 'updatedAt'
+        ]);
+      allow delete: if isActiveUser()
+        && isValidId(examId)
+        && (existing().ownerId == request.auth.uid || isAdmin());
+
+      match /submissions/{submissionId} {
+        allow get: if isSignedIn()
+          && isValidId(examId)
+          && isValidId(submissionId)
+          && (
+            (
+              existing().ownerId == request.auth.uid
+              && exists(/databases/$(database)/documents/exams/$(examId))
+              && get(/databases/$(database)/documents/exams/$(examId)).data.ownerId == request.auth.uid
+            )
+            || isAdmin()
+          );
+
+        allow list: if isSignedIn()
+          && (
+            (
+              existing().ownerId == request.auth.uid
+              && exists(/databases/$(database)/documents/exams/$(examId))
+              && get(/databases/$(database)/documents/exams/$(examId)).data.ownerId == request.auth.uid
+            )
+            || isAdmin()
+          );
+
+        allow create: if isActiveUser()
+          && isValidId(examId)
+          && isValidId(submissionId)
+          && isValidSubmission(incoming(), examId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/exams/$(examId))
+          && (
+            (
+              incoming().ownerId == request.auth.uid
+              && get(/databases/$(database)/documents/exams/$(examId)).data.ownerId == request.auth.uid
+            )
+            || (
+              isAdmin()
+              && incoming().ownerId == get(/databases/$(database)/documents/exams/$(examId)).data.ownerId
+            )
+          );
+
+        allow update: if isActiveUser()
+          && isValidId(examId)
+          && isValidId(submissionId)
+          && (existing().ownerId == request.auth.uid || isAdmin())
+          && isValidSubmission(incoming(), examId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().examId == existing().examId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/exams/$(examId))
+          && (
+            get(/databases/$(database)/documents/exams/$(examId)).data.ownerId == request.auth.uid
+            || isAdmin()
+          )
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'studentName', 'studentIdNumber', 'className', 'status', 'scanVariant', 'aiSummary',
+            'mcScore', 'matchingScore', 'essayScore', 'totalScore', 'percentage',
+            'passed', 'manualOverrideCount', 'answers', 'updatedAt'
+          ]);
+
+        allow delete: if isActiveUser()
+          && isValidId(examId)
+          && isValidId(submissionId)
+          && (existing().ownerId == request.auth.uid || isAdmin())
+          && exists(/databases/$(database)/documents/exams/$(examId))
+          && (
+            get(/databases/$(database)/documents/exams/$(examId)).data.ownerId == request.auth.uid
+            || isAdmin()
+          );
+      }
+    }
+  }
+}

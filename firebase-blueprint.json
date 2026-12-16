@@ -1,0 +1,312 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered teacher or administrator account with role-based access control.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "description": "Verified Google account email.",
+          "minLength": 3,
+          "maxLength": 150
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Full display name of teacher or admin.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "subjectSpecialty": {
+          "type": "string",
+          "description": "Subject taught (Mata Pelajaran Diampu).",
+          "maxLength": 80
+        },
+        "nip": {
+          "type": "string",
+          "description": "Optional teacher ID / NIP.",
+          "maxLength": 50
+        },
+        "schoolName": {
+          "type": "string",
+          "description": "School or Madrasah name.",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "teacher"],
+          "description": "Authorization role."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "suspended"],
+          "description": "Account access status managed by admin."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "subjectSpecialty",
+        "nip",
+        "schoolName",
+        "role",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Exam": {
+      "title": "Exam",
+      "description": "An exam definition and answer key supporting multiple choice, matching, and essay questions.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the teacher who owns the exam.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Exam title.",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "subject": {
+          "type": "string",
+          "description": "Subject name.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "teacherName": {
+          "type": "string",
+          "description": "Teacher name (Guru Pengampu).",
+          "maxLength": 100
+        },
+        "gradeLevel": {
+          "type": "string",
+          "enum": ["10", "11", "12"],
+          "description": "Grade level (10, 11, or 12)."
+        },
+        "className": {
+          "type": "string",
+          "description": "Target class name.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "schoolName": {
+          "type": "string",
+          "description": "School or Madrasah name.",
+          "maxLength": 120
+        },
+        "passingScore": {
+          "type": "number",
+          "description": "Minimum passing percentage (KKM), from 0 to 100."
+        },
+        "mcOptionsCount": {
+          "type": "number",
+          "description": "Number of multiple choice options (4 for A-D, 5 for A-E)."
+        },
+        "matchingOptionsCount": {
+          "type": "number",
+          "description": "Number of matching letter columns (e.g. 11 for A-K)."
+        },
+        "questions": {
+          "type": "array",
+          "description": "Bounded list (max 100) of exam question definitions and answer keys."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "subject",
+        "teacherName",
+        "gradeLevel",
+        "className",
+        "schoolName",
+        "passingScore",
+        "mcOptionsCount",
+        "matchingOptionsCount",
+        "questions",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Submission": {
+      "title": "Submission",
+      "description": "A graded student answer sheet belonging to a parent Exam, with AI scores and manual teacher overrides.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the teacher owning the parent exam.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "examId": {
+          "type": "string",
+          "description": "Parent Exam document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "description": "Student full name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "studentIdNumber": {
+          "type": "string",
+          "description": "Student ID or NIS/NISN.",
+          "maxLength": 50
+        },
+        "className": {
+          "type": "string",
+          "description": "Student class.",
+          "maxLength": 60
+        },
+        "status": {
+          "type": "string",
+          "enum": ["graded", "reviewed"],
+          "description": "Grading workflow status."
+        },
+        "scanVariant": {
+          "type": "string",
+          "enum": ["enhanced", "original"],
+          "description": "Chosen saved scan image model."
+        },
+        "aiSummary": {
+          "type": "string",
+          "description": "Overall AI diagnostic summary for the student.",
+          "maxLength": 2000
+        },
+        "mcScore": {
+          "type": "number",
+          "description": "Points earned on multiple choice items."
+        },
+        "mcMaxScore": {
+          "type": "number",
+          "description": "Maximum possible points for multiple choice items."
+        },
+        "matchingScore": {
+          "type": "number",
+          "description": "Points earned on matching items."
+        },
+        "matchingMaxScore": {
+          "type": "number",
+          "description": "Maximum possible points for matching items."
+        },
+        "essayScore": {
+          "type": "number",
+          "description": "Points earned on essay items."
+        },
+        "essayMaxScore": {
+          "type": "number",
+          "description": "Maximum possible points for essay items."
+        },
+        "totalScore": {
+          "type": "number",
+          "description": "Total points earned across all sections."
+        },
+        "maxTotalScore": {
+          "type": "number",
+          "description": "Maximum possible points across all sections."
+        },
+        "percentage": {
+          "type": "number",
+          "description": "Normalized score from 0 to 100."
+        },
+        "passed": {
+          "type": "boolean",
+          "description": "Whether percentage meets or exceeds the exam passingScore."
+        },
+        "manualOverrideCount": {
+          "type": "number",
+          "description": "Count of questions manually adjusted by the teacher."
+        },
+        "answers": {
+          "type": "array",
+          "description": "Bounded list (max 100) of per-question AI readings, scores, and manual edits."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "examId",
+        "studentName",
+        "studentIdNumber",
+        "className",
+        "status",
+        "aiSummary",
+        "mcScore",
+        "mcMaxScore",
+        "matchingScore",
+        "matchingMaxScore",
+        "essayScore",
+        "essayMaxScore",
+        "totalScore",
+        "maxTotalScore",
+        "percentage",
+        "passed",
+        "manualOverrideCount",
+        "answers",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Registered teacher and admin user profiles with RBAC metadata."
+    },
+    "/exams/{examId}": {
+      "schema": { "$ref": "#/entities/Exam" },
+      "description": "Teacher-owned exam definitions and answer keys."
+    },
+    "/exams/{examId}/submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/Submission" },
+      "description": "Graded student answer sheets for a given exam."
+    }
+  }
+}
